@@ -1,0 +1,23 @@
+# ninja log v6
+3250	27248	8196580491961594	CMakeFiles/NexGear.dir/external/imgui/imgui.cpp.obj	2afd6d64ef2e4153
+259	21167	8196629180581410	CMakeFiles/NexGear.dir/src/ui/MainWindow.cpp.obj	46be06a1d9b58dc1
+140	3828	8196593295247196	CMakeFiles/NexGear.dir/src/platform/TrayIcon.cpp.obj	2c98e1c9a08b3205
+361	6137	8196580463052797	CMakeFiles/NexGear.dir/src/ui/OsdOverlay.cpp.obj	6f3bb84ea7535b1a
+6140	17095	8196580520847077	CMakeFiles/NexGear.dir/external/imgui/imgui_draw.cpp.obj	922a1ddb361a00d6
+27252	35418	8196580732019423	CMakeFiles/NexGear.dir/external/imgui/backends/imgui_impl_dx11.cpp.obj	c9aa4224d60b229d
+272	20868	8196580462171389	CMakeFiles/NexGear.dir/src/ui/Theme.cpp.obj	8ffacd76b2a791f5
+17099	24922	8196580630444446	CMakeFiles/NexGear.dir/external/imgui/imgui_tables.cpp.obj	a8a03c1e2855c67d
+24929	31984	8196580708774800	CMakeFiles/NexGear.dir/external/imgui/backends/imgui_impl_win32.cpp.obj	36e23a53067d8cc
+283	16851	8196629180831322	CMakeFiles/NexGear.dir/src/ui/InputTester.cpp.obj	3267a6af709bc613
+20872	39649	8196580668213752	CMakeFiles/NexGear.dir/external/imgui/imgui_widgets.cpp.obj	cbef5a8b670b9791
+154	16956	8196629179543392	CMakeFiles/NexGear.dir/src/main.cpp.obj	2939d4b7b12e0a76
+31987	41361	8196580779327473	CMakeFiles/NexGear.dir/external/imgui/misc/imgui_stdlib.cpp.obj	b47122779b37b818
+181	18484	8196629179803409	CMakeFiles/NexGear.dir/src/core/DeviceManager.cpp.obj	5d01193d55c9e472
+208	20686	8196629180073408	CMakeFiles/NexGear.dir/src/core/InputEngine.cpp.obj	1d0a11798e82c71b
+233	23999	8196629180323498	CMakeFiles/NexGear.dir/src/core/ProfileManager.cpp.obj	a37f76683399a917
+55	27326	8196625297409030	CMakeFiles/test_logic.dir/tests/test_logic.cpp.obj	94b7c5821d703288
+27327	28019	8196625570139856	test_logic.exe	5023e5589740f9d8
+24001	24587	8196629418009357	NexGear.exe	96281ca37bd22d1c
+209	13677	8196593295937256	CMakeFiles/NexGear.dir/src/ui/Textures.cpp.obj	49c7990bd88db20b
+84	1277	8196621655151193	CMakeFiles/NexGear.dir/src/resources.rc.res	3fb7934fb7d6a517
+38	968	8197149711859914	build.ninja	a5183969035071fe

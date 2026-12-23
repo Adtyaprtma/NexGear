@@ -1,0 +1,5 @@
+D:/Download/NexGear-v8/NexGear/build-ninja/CMakeFiles/test_logic.dir
+D:/Download/NexGear-v8/NexGear/build-ninja/CMakeFiles/NexGear.dir
+D:/Download/NexGear-v8/NexGear/build-ninja/CMakeFiles/test.dir
+D:/Download/NexGear-v8/NexGear/build-ninja/CMakeFiles/edit_cache.dir
+D:/Download/NexGear-v8/NexGear/build-ninja/CMakeFiles/rebuild_cache.dir

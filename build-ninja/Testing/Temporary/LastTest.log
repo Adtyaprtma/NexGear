@@ -1,0 +1,19 @@
+Start testing: Dec 23 00:15 SE Asia Standard Time
+----------------------------------------------------------
+1/1 Testing: logic
+1/1 Test: logic
+Command: "D:/Download/NexGear-v8/NexGear/build-ninja/test_logic.exe"
+Directory: D:/Download/NexGear-v8/NexGear/build-ninja
+"logic" start time: Dec 23 00:15 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+OK
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"logic" end time: Dec 23 00:15 SE Asia Standard Time
+"logic" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 23 00:15 SE Asia Standard Time
