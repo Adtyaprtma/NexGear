@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+    Id="*"
+    Name="NexGear"
+    Language="1033"
+    Version="8.0.0.0"
+    Manufacturer="NexGear"
+    UpgradeCode="12345678-1234-1234-1234-123456789012">
+
+    <Package
+      InstallerVersion="200"
+      Compressed="yes"
+      InstallScope="perMachine"
+      Platform="x64" />
+
+    <Media Id="1" Cabinet="NexGear.cab" EmbedCab="yes" />
+
+    <Feature Id="ProductFeature" Title="NexGear" Level="1">
+      <ComponentRef Id="NexGearExe" />
+      <ComponentRef Id="AssetsFolder" />
+      <ComponentRef Id="ProgramMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLFOLDER" Name="NexGear" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="NexGear" />
+      </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
+    </Directory>
+
+    <Component Id="NexGearExe" Directory="INSTALLFOLDER" Guid="*">
+      <File Id="NexGearExeFile" Source="$(var.NexGearExePath)" KeyPath="yes" />
+    </Component>
+
+    <Component Id="AssetsFolder" Directory="INSTALLFOLDER" Guid="*">
+      <CreateFolder />
+    </Component>
+
+    <Component Id="ProgramMenuShortcut" Directory="ApplicationProgramsFolder" Guid="*">
+      <Shortcut
+        Id="ProgramMenuShortcut"
+        Name="NexGear"
+        Target="[INSTALLFOLDER]NexGear.exe"
+        WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue
+        Root="HKCU"
+        Key="Software\NexGear"
+        Name="installed"
+        Type="integer"
+        Value="1"
+        KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="*">
+      <Shortcut
+        Id="DesktopShortcut"
+        Name="NexGear"
+        Target="[INSTALLFOLDER]NexGear.exe"
+        WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue
+        Root="HKCU"
+        Key="Software\NexGear"
+        Name="desktopInstalled"
+        Type="integer"
+        Value="1"
+        KeyPath="yes" />
+    </Component>
+
+    <UIRef Id="WixUI_InstallDir" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.ProjectDir)\LICENSE.rtf" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.ProjectDir)\assets\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.ProjectDir)\assets\dialog.bmp" />
+
+  </Product>
+</Wix>
