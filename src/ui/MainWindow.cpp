@@ -1,6 +1,7 @@
 #include "MainWindow.hpp"
 #include <cstdio>
 #include "InputTester.hpp"
+#include "MouseShape.hpp"
 #include "Textures.hpp"
 #include "Theme.hpp"
 #include "imgui_stdlib.h"
@@ -27,7 +28,7 @@ static bool toggle(const char* label, bool* v) {
     d->AddRectFilled(p, {p.x + w, p.y + h}, ImGui::GetColorU32(*v ? theme::red : theme::hover), h / 2);
     d->AddRect(p, {p.x + w, p.y + h}, ImGui::GetColorU32(*v ? theme::red : theme::border), h / 2);
     float r = h * 0.5f - 2.5f * S;
-    d->AddCircleFilled({p.x + (*v ? w - h / 2 : h / 2), p.y + h / 2}, r, ImGui::GetColorU32(theme::text));
+    d->AddCircleFilled({p.x + (*v ? w - h / 2 : h / 2), p.y + h / 2}, r, *v || !g_app.cfg.lightMode ? IM_COL32_WHITE : ImGui::GetColorU32(theme::muted));
     if (ImGui::IsItemFocused()) d->AddRect(p, {p.x + w, p.y + h}, ImGui::GetColorU32(theme::redHover), h / 2);
     ImGui::SameLine(0, 8 * S);
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (h - ImGui::GetTextLineHeight()) * 0.5f);
@@ -55,6 +56,32 @@ static void drawMiniKeyboardIcon(ImDrawList* d, ImVec2 c, float sz, ImU32 col) {
     d->AddRectFilled({a.x + 0.26f * w, a.y + 0.72f * h}, {a.x + 0.74f * w, a.y + 0.84f * h}, hole, 1.0f);
 }
 
+// Nama buatan user; kalau belum dinamai, jenis + VID:PID supaya tiap perangkat tetap bisa dibedakan.
+static std::string deviceLabel(bool keyboard, const std::string& id) {
+    if (auto it = g_app.cfg.names.find(id); it != g_app.cfg.names.end()) return it->second;
+    int vid = 0, pid = 0;
+    if (id.size() > 2) std::sscanf(id.c_str() + 2, "%d:%d", &vid, &pid);
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%s %04X:%04X", keyboard ? "Keyboard" : "Mouse", vid, pid);
+    return buf;
+}
+
+static std::string activeName(bool keyboard) {
+    if ((keyboard ? g_app.kbSource : g_app.mouseSource) == Source::Internal)
+        return keyboard ? "Keyboard laptop" : "Touchpad internal";
+    return deviceLabel(keyboard, keyboard ? g_app.kbId : g_app.mouseId);
+}
+
+static void nameInput(const char* label, const std::string& id, float width) {
+    auto it = g_app.cfg.names.find(id);
+    std::string name = it != g_app.cfg.names.end() ? it->second : "";
+    ImGui::SetNextItemWidth(width);
+    if (!ImGui::InputTextWithHint(label, "Beri nama perangkat ini", &name)) return;
+    if (name.empty()) g_app.cfg.names.erase(id);
+    else g_app.cfg.names[id] = name;
+    dirty = true;
+}
+
 static void topBar() {
     float barH = 34 * S;
     float yStart = ImGui::GetCursorPosY();
@@ -77,12 +104,12 @@ static void topBar() {
         ImGui::TextUnformatted("EXGEAR");
     }
 
-    const char* names[] = {"Home", "Device", "Profiles", "Macros"};
+    const char* names[] = {"Home", "Device", "Profiles", "Macros", "Settings"};
     ImGui::PushStyleColor(ImGuiCol_Button, {0, 0, 0, 0});
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::hover);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::ember);
-    for (int i = 0; i < 4; i++) {
-        ImGui::SameLine(0, i ? 12 * S : 70 * S);
+    for (int i = 0; i < 5; i++) {
+        ImGui::SameLine(0, i ? 8 * S : 40 * S);
         ImGui::SetCursorPosY(yStart + (barH - ImGui::GetFrameHeight()) * 0.5f);
         if (tab == i) ImGui::PushStyleColor(ImGuiCol_Text, theme::text);
         else ImGui::PushStyleColor(ImGuiCol_Text, theme::muted);
@@ -225,8 +252,10 @@ static void heroBanner() {
 static std::string describe(const std::string& a) { return a.empty() ? "Default" : a; }
 
 static void home() {
-    heroBanner();
-    ImGui::Spacing();
+    if (g_app.cfg.showBanner) {
+        heroBanner();
+        ImGui::Spacing();
+    }
 
     Profile& p = g_app.profile();
     float availW = ImGui::GetContentRegionAvail().x;
@@ -239,37 +268,20 @@ static void home() {
     ImGui::Spacing();
 
     auto* d = ImGui::GetWindowDrawList();
-    // Baris Mouse
-    {
+    for (int kb = 0; kb < 2; kb++) {
         ImVec2 rowP = ImGui::GetCursorScreenPos();
-        if (ImGui::InvisibleButton("##openMouse", {ImGui::GetContentRegionAvail().x, 34 * S})) tab = 1;
+        float rowW = ImGui::GetContentRegionAvail().x;
+        ImGui::PushID(kb);
+        if (ImGui::InvisibleButton("##openDevice", {rowW, 34 * S})) tab = 1;
+        ImGui::PopID();
         if (ImGui::IsItemHovered())
-            d->AddRectFilled(rowP, {rowP.x + ImGui::GetContentRegionAvail().x, rowP.y + 34 * S},
-                             ImGui::GetColorU32(theme::hover), 6 * S);
-        drawMiniMouseIcon(d, {rowP.x + 18 * S, rowP.y + 17 * S}, 22 * S,
-                          ImGui::GetColorU32(g_app.connected ? theme::text : theme::muted));
-        ImVec2 dotC{rowP.x + 36 * S, rowP.y + 17 * S};
-        d->AddCircleFilled(dotC, 4 * S, ImGui::GetColorU32(g_app.connected ? theme::green : theme::red));
-        const char* mName = g_app.cfg.vid ? (g_app.cfg.deviceName.empty() ? "Mouse Paired" : g_app.cfg.deviceName.c_str())
-                                          : "No Mouse";
+            d->AddRectFilled(rowP, {rowP.x + rowW, rowP.y + 34 * S}, ImGui::GetColorU32(theme::hover), 6 * S);
+        ImVec2 icon{rowP.x + 18 * S, rowP.y + 17 * S};
+        if (kb) drawMiniKeyboardIcon(d, icon, 20 * S, ImGui::GetColorU32(theme::text));
+        else drawMiniMouseIcon(d, icon, 22 * S, ImGui::GetColorU32(theme::text));
+        d->AddCircleFilled({rowP.x + 36 * S, icon.y}, 4 * S, ImGui::GetColorU32(theme::green));
         d->AddText({rowP.x + 48 * S, rowP.y + (34 * S - ImGui::GetTextLineHeight()) * 0.5f},
-                   ImGui::GetColorU32(g_app.cfg.vid ? theme::text : theme::muted), mName);
-    }
-    // Baris Keyboard
-    {
-        ImVec2 rowP = ImGui::GetCursorScreenPos();
-        if (ImGui::InvisibleButton("##openKb", {ImGui::GetContentRegionAvail().x, 34 * S})) tab = 1;
-        if (ImGui::IsItemHovered())
-            d->AddRectFilled(rowP, {rowP.x + ImGui::GetContentRegionAvail().x, rowP.y + 34 * S},
-                             ImGui::GetColorU32(theme::hover), 6 * S);
-        drawMiniKeyboardIcon(d, {rowP.x + 18 * S, rowP.y + 17 * S}, 20 * S,
-                             ImGui::GetColorU32(g_app.kbConnected ? theme::text : theme::muted));
-        ImVec2 dotC{rowP.x + 36 * S, rowP.y + 17 * S};
-        d->AddCircleFilled(dotC, 4 * S, ImGui::GetColorU32(g_app.kbConnected ? theme::green : theme::red));
-        const char* kName = g_app.cfg.kbVid ? (g_app.cfg.kbName.empty() ? "Keyboard Paired" : g_app.cfg.kbName.c_str())
-                                            : "No Keyboard";
-        d->AddText({rowP.x + 48 * S, rowP.y + (34 * S - ImGui::GetTextLineHeight()) * 0.5f},
-                   ImGui::GetColorU32(g_app.cfg.kbVid ? theme::text : theme::muted), kName);
+                   ImGui::GetColorU32(theme::text), activeName(kb).c_str());
     }
 
     ImGui::Spacing();
@@ -349,14 +361,17 @@ static void deviceTab() {
     const Device* pairedKb = findPairedDevice(true);
 
     // Kartu Spesifikasi Mouse
-    cardBegin("MOUSE", half, 320);
+    cardBegin("MOUSE", half, 560);
+    ImGui::SetCursorPosX((ImGui::GetWindowWidth() - 220 * S * mouseShape::kAspect) / 2);
+    drawMouse(220 * S, S);
+    ImGui::Text("Sedang dipakai: %s", activeName(false).c_str());
     if (!g_app.cfg.vid) {
         ImGui::TextColored(theme::muted, "Status: Belum dipasang");
         ImGui::TextWrapped("Klik \"Detect Device\" di bawah lalu klik kanan/tengah/samping pada mouse, atau pilih Pair dari daftar perangkat.");
     } else {
         ImGui::TextColored(g_app.connected ? theme::green : theme::red,
                            g_app.connected ? "Status: Connected" : "Status: Disconnected");
-        dirty |= ImGui::InputTextWithHint("Nama##mouse", "NYK Nemesis S30", &g_app.cfg.deviceName);
+        nameInput("Nama##mouse", deviceId(false, g_app.cfg.vid, g_app.cfg.pid), 240 * S);
         char buf[128];
         std::snprintf(buf, sizeof(buf), "0x%04X / 0x%04X", g_app.cfg.vid, g_app.cfg.pid);
         specRow("VID / PID", buf);
@@ -389,14 +404,21 @@ static void deviceTab() {
     ImGui::SameLine();
 
     // Kartu Spesifikasi Keyboard
-    cardBegin("KEYBOARD", half, 320);
+    cardBegin("KEYBOARD", half, 560);
+    {
+        // tinggi area disamakan dengan gambar mouse supaya teks dua kartu sejajar
+        float top = ImGui::GetCursorPosY();
+        drawKeyboard(ImGui::GetContentRegionAvail().x, S);
+        ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY(), top + 220 * S + ImGui::GetStyle().ItemSpacing.y));
+    }
+    ImGui::Text("Sedang dipakai: %s", activeName(true).c_str());
     if (!g_app.cfg.kbVid) {
         ImGui::TextColored(theme::muted, "Status: Belum dipasang");
         ImGui::TextWrapped("Klik \"Detect Device\" di bawah lalu tekan salah satu tombol pada keyboard eksternal, atau pilih Pair dari daftar perangkat.");
     } else {
         ImGui::TextColored(g_app.kbConnected ? theme::green : theme::red,
                            g_app.kbConnected ? "Status: Connected" : "Status: Disconnected");
-        dirty |= ImGui::InputTextWithHint("Nama##kb", "Keyboard eksternal", &g_app.cfg.kbName);
+        nameInput("Nama##kb", deviceId(true, g_app.cfg.kbVid, g_app.cfg.kbPid), 240 * S);
         char buf[128];
         std::snprintf(buf, sizeof(buf), "0x%04X / 0x%04X", g_app.cfg.kbVid, g_app.cfg.kbPid);
         specRow("VID / PID", buf);
@@ -440,16 +462,11 @@ static void deviceTab() {
         ImGui::PushID(i++);
         bool clicked = ImGui::Button("Pair");
         ImGui::SameLine();
-        if (d.keyboard) {
-            ImGui::Text("%-8s VID 0x%04X  PID 0x%04X  [%lu keys, %s]%s",
-                        "Keyboard", d.vid, d.pid, d.totalKeys, d.interfaceType.c_str(),
-                        devices::isPaired(d) ? "  [paired]" : "");
-        } else {
-            ImGui::Text("%-8s VID 0x%04X  PID 0x%04X  [%lu btn, %s]%s%s",
-                        "Mouse", d.vid, d.pid, d.buttons, d.interfaceType.c_str(),
-                        devices::isPaired(d) ? "  [paired]" : "",
-                        d.handle == devices::lastUsed() ? "  <- aktif" : "");
-        }
+        nameInput("##name", deviceId(d.keyboard, d.vid, d.pid), 220 * S);
+        ImGui::SameLine();
+        ImGui::Text("%-8s %04X:%04X  %s%s%s", d.keyboard ? "Keyboard" : "Mouse", d.vid, d.pid,
+                    d.interfaceType.c_str(), devices::isPaired(d) ? "  [paired]" : "",
+                    !d.keyboard && d.handle == devices::lastUsed() ? "  <- aktif" : "");
         ImGui::PopID();
         if (clicked) { devices::pair(d); break; }  // daftar dibangun ulang
     }
@@ -801,7 +818,7 @@ static void macroTab() {
                 }
 
                 ImGui::TableNextColumn();
-                ImGui::PushStyleColor(ImGuiCol_Button, st.down ? theme::ember : ImVec4{0.08f, 0.25f, 0.14f, 1.0f});
+                ImGui::PushStyleColor(ImGuiCol_Button, st.down ? theme::ember : theme::hover);
                 if (ImGui::SmallButton(st.down ? "DOWN" : "UP")) {
                     st.down = !st.down;
                     dirty = true;
@@ -855,8 +872,41 @@ static void macroTab() {
     ImGui::EndChild();
 }
 
+static void settingsTab() {
+    Config& c = g_app.cfg;
+    cardBegin("TAMPILAN", 0, 320);
+    bool look = false;
+    if (ImGui::RadioButton("Gelap", !c.lightMode)) { c.lightMode = false; look = true; }
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Terang", c.lightMode)) { c.lightMode = true; look = true; }
+
+    ImGui::TextUnformatted("Warna aksen");
+    const struct { const char* name; std::array<float, 3> rgb; } presets[] = {
+        {"Merah", {0.93f, 0.11f, 0.14f}}, {"Biru", {0.15f, 0.45f, 0.95f}},
+        {"Ungu", {0.55f, 0.30f, 0.90f}}, {"Oranye", {0.95f, 0.45f, 0.05f}}};
+    for (const auto& preset : presets) {
+        if (ImGui::Button(preset.name)) { c.accent = preset.rgb; look = true; }
+        ImGui::SameLine();
+    }
+    look |= ImGui::ColorEdit3("##accent", c.accent.data(), ImGuiColorEditFlags_NoInputs);
+    if (look) { theme::setLook(c.lightMode, c.accent.data()); dirty = true; }
+
+    static float pending = 0;  // diterapkan saat slider dilepas, supaya tidak bergeser saat ditarik
+    if (!pending) pending = c.uiScale * 100;
+    ImGui::SetNextItemWidth(240 * S);
+    ImGui::SliderFloat("Ukuran tampilan", &pending, 80, 140, "%.0f%%", ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui::IsItemDeactivatedAfterEdit()) { c.uiScale = pending / 100; dirty = true; }
+    if (!ImGui::IsItemActive()) pending = c.uiScale * 100;
+
+    dirty |= toggle("Tampilkan banner di Home", &c.showBanner);
+    ImGui::EndChild();
+}
+
 void draw(float scale) {
-    S = scale;
+    static bool styled = false;
+    if (!styled) { theme::setLook(g_app.cfg.lightMode, g_app.cfg.accent.data()); styled = true; }
+    S = scale * g_app.cfg.uiScale;
+    ImGui::GetIO().FontGlobalScale = g_app.cfg.uiScale;
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -869,7 +919,8 @@ void draw(float scale) {
     if (tab == 0) home();
     else if (tab == 1) deviceTab();
     else if (tab == 2) profileTab();
-    else macroTab();
+    else if (tab == 3) macroTab();
+    else settingsTab();
     ImGui::EndChild();
     if (!g_app.error.empty()) {
         ImGui::TextColored(theme::red, "%s", g_app.error.c_str());

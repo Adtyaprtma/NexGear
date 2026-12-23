@@ -93,6 +93,10 @@ void refresh() {
     g_app.connected = g_app.kbConnected = false;
     for (auto& d : all)
         if (isPaired(d)) (d.keyboard ? g_app.kbConnected : g_app.connected) = true;
+    if (prevMouse != g_app.connected) g_app.mouseId = deviceId(false, g_app.cfg.vid, g_app.cfg.pid);
+    if (prevKb != g_app.kbConnected) g_app.kbId = deviceId(true, g_app.cfg.kbVid, g_app.cfg.kbPid);
+    if (prevMouse != g_app.connected) g_app.mouseSource = g_app.connected ? Source::Paired : Source::Internal;
+    if (prevKb != g_app.kbConnected) g_app.kbSource = g_app.kbConnected ? Source::Paired : Source::Internal;
     if (prevMouse != g_app.connected)
         g_app.logEvent(g_app.connected ? "Mouse terhubung" : "Mouse terputus");
     if (prevKb != g_app.kbConnected)
@@ -131,10 +135,16 @@ void onInput(HRAWINPUT input, bool foreground) {
     for (auto& d : all)
         if (d.handle == raw.header.hDevice && d.keyboard == (raw.header.dwType == RIM_TYPEKEYBOARD)) device = &d;
 
+    Source source = !device ? Source::Internal : isPaired(*device) ? Source::Paired : Source::Other;
+
+    std::string id = device ? deviceId(device->keyboard, device->vid, device->pid) : "";
+
     if (raw.header.dwType == RIM_TYPEKEYBOARD) {
         int vk = raw.data.keyboard.VKey;
         bool down = !(raw.data.keyboard.Flags & RI_KEY_BREAK);
         if (!raw.header.hDevice || vk >= 255) return;  // input buatan software
+        g_app.kbSource = source;
+        g_app.kbId = id;
         if (g_app.detecting && down && device && vk != VK_ESCAPE) { pair(*device); return; }
         if (foreground) engine::onOwnKey(raw.data.keyboard);
         keys.push_back({vk, down, device && isPaired(*device), GetTickCount()});
@@ -147,6 +157,8 @@ void onInput(HRAWINPUT input, bool foreground) {
     // Hanya gerakan yang menentukan mouse aktif.
     if (!raw.data.mouse.lLastX && !raw.data.mouse.lLastY) return;
     if (device) last = device->handle;
+    g_app.mouseSource = source;
+    g_app.mouseId = id;
     g_app.fromTarget = device && isPaired(*device);
 }
 

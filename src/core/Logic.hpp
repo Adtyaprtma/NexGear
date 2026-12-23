@@ -1,6 +1,7 @@
 // Logika murni tanpa Windows API, supaya bisa dites di mana saja.
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <map>
 #include <optional>
@@ -18,13 +19,20 @@ struct Profile {
     std::map<std::string, std::string> keys;  // remap keyboard: "F1" -> aksi
     float sens = 1.0f, sniper = 0.45f;
 };
+// Satu receiver combo memakai VID/PID sama untuk mouse dan keyboard, jadi jenisnya ikut jadi kunci.
+inline std::string deviceId(bool keyboard, int vid, int pid) {
+    return (keyboard ? "k:" : "m:") + std::to_string(vid) + ":" + std::to_string(pid);
+}
+
 struct Config {
     int vid = 0, pid = 0;
-    std::string deviceName;
+    std::map<std::string, std::string> names;  // nama buatan user per perangkat, kunci dari deviceId()
     int kbVid = 0, kbPid = 0;
-    std::string kbName;
     bool autoProfile = true, clickGuard = true;
     int guardMs = 60;
+    bool lightMode = false, showBanner = true;
+    std::array<float, 3> accent{0.93f, 0.11f, 0.14f};
+    float uiScale = 1.0f;
     std::vector<std::string> exclusions;
     std::vector<Profile> profiles{Profile{}};
     std::map<std::string, std::vector<Step>> macros;
@@ -101,8 +109,9 @@ inline int sourceKey(const std::string& name) {
 }
 
 inline nlohmann::json toJson(const Config& c) {
-    nlohmann::json j{{"vid", c.vid}, {"pid", c.pid}, {"deviceName", c.deviceName}, {"kbVid", c.kbVid}, {"kbPid", c.kbPid}, {"kbName", c.kbName}, {"autoProfile", c.autoProfile},
+    nlohmann::json j{{"vid", c.vid}, {"pid", c.pid}, {"names", c.names}, {"kbVid", c.kbVid}, {"kbPid", c.kbPid}, {"autoProfile", c.autoProfile},
                      {"clickGuard", c.clickGuard}, {"guardMs", c.guardMs}, {"exclusions", c.exclusions},
+                     {"lightMode", c.lightMode}, {"showBanner", c.showBanner}, {"accent", c.accent}, {"uiScale", c.uiScale},
                      {"profiles", nlohmann::json::array()}, {"macros", nlohmann::json::object()}};
     for (auto& p : c.profiles) {
         nlohmann::json q{{"name", p.name}, {"exe", p.exe}, {"keys", p.keys}, {"sens", p.sens}, {"sniper", p.sniper}};
@@ -124,13 +133,24 @@ inline Config fromJson(const nlohmann::json& j) {
     Config c;
     c.vid = j.value("vid", 0);
     c.pid = j.value("pid", 0);
-    c.deviceName = j.value("deviceName", "");
+    c.names = j.value("names", c.names);
     c.kbVid = j.value("kbVid", 0);
     c.kbPid = j.value("kbPid", 0);
-    c.kbName = j.value("kbName", "");
+    // config lama: satu nama per jenis -> pindahkan ke perangkat yang sedang dipasang
+    auto migrate = [&](const char* field, bool keyboard, int vid, int pid) {
+        std::string old = j.value(field, "");
+        if (!old.empty() && vid) c.names.emplace(deviceId(keyboard, vid, pid), old);
+    };
+    migrate("deviceName", false, c.vid, c.pid);
+    migrate("kbName", true, c.kbVid, c.kbPid);
     c.autoProfile = j.value("autoProfile", true);
     c.clickGuard = j.value("clickGuard", true);
     c.guardMs = std::clamp(j.value("guardMs", 60), 10, 200);
+    c.lightMode = j.value("lightMode", false);
+    c.showBanner = j.value("showBanner", true);
+    c.accent = j.value("accent", c.accent);
+    for (float& v : c.accent) v = std::clamp(v, 0.0f, 1.0f);
+    c.uiScale = std::clamp(j.value("uiScale", 1.0f), 0.8f, 1.4f);
     c.exclusions = j.value("exclusions", std::vector<std::string>{});
     c.profiles.clear();
     for (auto& q : j.value("profiles", nlohmann::json::array())) {

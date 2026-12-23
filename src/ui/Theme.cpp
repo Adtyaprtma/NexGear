@@ -22,7 +22,26 @@ void apply(float scale) {
     s.ItemSpacing = {10, 8};
     s.WindowPadding = {16, 16};
     s.ScaleAllSizes(scale);
-    auto* c = s.Colors;
+    static const float accent[3] = {0.93f, 0.11f, 0.14f};
+    setLook(false, accent);
+}
+
+void setLook(bool light, const float* accent) {
+    ImVec4 a{accent[0], accent[1], accent[2], 1};
+    auto mix = [](ImVec4 x, ImVec4 y, float t) {
+        return ImVec4{x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t, x.z + (y.z - x.z) * t, 1};
+    };
+    bg     = light ? ImVec4{0.95f,0.96f,0.97f,1} : ImVec4{0.05f,0.05f,0.07f,1};
+    card   = light ? ImVec4{1.00f,1.00f,1.00f,1} : ImVec4{0.08f,0.09f,0.11f,1};
+    hover  = light ? ImVec4{0.89f,0.90f,0.92f,1} : ImVec4{0.12f,0.13f,0.16f,1};
+    border = light ? ImVec4{0.80f,0.82f,0.85f,1} : ImVec4{0.16f,0.18f,0.22f,1};
+    text   = light ? ImVec4{0.08f,0.09f,0.11f,1} : ImVec4{0.95f,0.96f,0.96f,1};
+    muted  = light ? ImVec4{0.36f,0.39f,0.45f,1} : ImVec4{0.61f,0.64f,0.69f,1};
+    green  = light ? ImVec4{0.45f,0.85f,0.55f,1} : ImVec4{0.13f,0.77f,0.37f,1};
+    red = a;
+    redHover = mix(a, {1,1,1,1}, 0.2f);
+    ember = mix(card, a, 0.2f);
+    auto* c = ImGui::GetStyle().Colors;
     c[ImGuiCol_WindowBg] = bg;
     c[ImGuiCol_ChildBg] = card;
     c[ImGuiCol_PopupBg] = card;

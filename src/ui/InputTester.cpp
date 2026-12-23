@@ -1,5 +1,7 @@
 #include "InputTester.hpp"
 #include "Theme.hpp"
+#include "MouseShape.hpp"
+#include <iterator>
 #include "../core/AppState.hpp"
 
 namespace ui {
@@ -41,108 +43,81 @@ static const Key kKeys[] = {
 };
 constexpr float kWidth = 22.5f, kHeight = 6.25f, kMouseWidth = 3.5f;
 
-// merah = sedang ditekan (ditahan minimal 150 ms supaya tap cepat terlihat), hijau = sudah pernah berfungsi
-static ImU32 color(bool down, ULONGLONG hit, bool tested) {
-    if (down || (hit && GetTickCount64() - hit < 150)) return ImGui::GetColorU32(theme::red);
-    return ImGui::GetColorU32(tested ? ImVec4{0.08f, 0.38f, 0.21f, 1} : theme::hover);
+// Hijau hanya selama ditekan (minimal 150 ms supaya tap cepat dan scroll terlihat).
+static ImU32 color(bool down, ULONGLONG hit) {
+    bool on = down || (hit && GetTickCount64() - hit < 150);
+    return ImGui::GetColorU32(on ? theme::green : theme::hover);
+}
+
+void drawKeyboard(float width, float S) {
+    const InputState& in = g_app.input;
+    float u = width / kWidth;
+    ImVec2 o = ImGui::GetCursorScreenPos();
+    auto* d = ImGui::GetWindowDrawList();
+    for (const Key& k : kKeys) {
+        ImVec2 a{o.x + k.x * u + 1, o.y + k.y * u + 1}, b{o.x + (k.x + k.w) * u - 1, o.y + (k.y + k.h) * u - 1};
+        d->AddRectFilled(a, b, color(in.keyDown[k.id], in.keyHit[k.id]), 4 * S);
+        d->AddRect(a, b, ImGui::GetColorU32(theme::muted), 4 * S);
+        float size = std::min(ImGui::GetFontSize(), u * 0.36f);
+        ImVec2 t = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, k.label);
+        d->AddText(nullptr, size, {(a.x + b.x - t.x) / 2, (a.y + b.y - t.y) / 2}, ImGui::GetColorU32(theme::text), k.label);
+    }
+    ImGui::Dummy({width, kHeight * u});
+}
+
+void drawMouse(float height, float S) {
+    using namespace mouseShape;
+    const InputState& in = g_app.input;
+    ImVec2 o = ImGui::GetCursorScreenPos();
+    auto* d = ImGui::GetWindowDrawList();
+    ImVec2 pts[256];
+    auto part = [&](const auto& shape, ImU32 fill) {
+        int n = (int)std::size(shape);
+        for (int i = 0; i < n; i++) pts[i] = {o.x + shape[i].x * height, o.y + shape[i].y * height};
+        d->AddConcavePolyFilled(pts, n, fill);
+        d->AddPolyline(pts, n, ImGui::GetColorU32(theme::muted), ImDrawFlags_Closed, 1.3f * S);
+    };
+    auto state = [&](int b) { return color(in.mouseDown[b], in.mouseHit[b]); };  // indeks = kButtonNames
+
+    part(kBody, ImGui::GetColorU32(theme::card));
+    part(kLeft, state(0));
+    part(kRight, state(1));
+    part(kWheel, state(2));
+    // Scroll atas / bawah: nyalakan separuh roda.
+    float top = 1, bottom = 0;
+    for (const ImVec2& p : kWheel) { top = std::min(top, p.y); bottom = std::max(bottom, p.y); }
+    float mid = o.y + (top + bottom) / 2 * height;
+    for (int b : {5, 6})
+        if (in.mouseHit[b] && GetTickCount64() - in.mouseHit[b] < 150) {
+            d->PushClipRect({o.x, b == 5 ? o.y : mid}, {o.x + kAspect * height, b == 5 ? mid : o.y + height}, true);
+            part(kWheel, state(b));
+            d->PopClipRect();
+        }
+    bool wheelLit = in.mouseDown[2] || GetTickCount64() - std::max({in.mouseHit[2], in.mouseHit[5], in.mouseHit[6]}) < 150;
+    if (!wheelLit) part(kWheelGrip, ImGui::GetColorU32(theme::border));  // alur karet roda
+    part(kDpi, ImGui::GetColorU32(theme::red));  // warna aksen; tombol DPI ditangani hardware
+    part(kForward, state(4));
+    part(kBack, state(3));
+    // Logo: hanya garis luar, karena bentuknya berlubang.
+    for (const auto& shape : kLogo) {
+        int n = 0;
+        for (const ImVec2& p : shape) pts[n++] = {o.x + p.x * height, o.y + p.y * height};
+        d->AddPolyline(pts, n, ImGui::GetColorU32(theme::text), ImDrawFlags_Closed, 1.0f * S);
+    }
+    ImGui::Dummy({kAspect * height, height});
 }
 
 void inputTester(float S) {
-    InputState& in = g_app.input;
     float avail = ImGui::GetContentRegionAvail().x - 32 * S;
-    float u = std::min(avail / (kWidth + kMouseWidth + 0.75f), 42 * S);
+    constexpr float kMouseUnits = kHeight * mouseShape::kAspect;
+    float u = std::min(avail / (kWidth + kMouseUnits + 0.75f), 42 * S);
 
-    ImGui::BeginChild("tester", {0, kHeight * u + 58 * S}, ImGuiChildFlags_Border);
-    ImGui::TextDisabled("INPUT TESTER  -  merah: ditekan, hijau: berfungsi");
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Reset")) in = {};
-
-    ImVec2 o = ImGui::GetCursorScreenPos();
-    auto* d = ImGui::GetWindowDrawList();
-    auto box = [&](float x, float y, float w, float h, ImU32 fill, const char* label) {
-        ImVec2 a{o.x + x * u + 1, o.y + y * u + 1}, b{o.x + (x + w) * u - 1, o.y + (y + h) * u - 1};
-        d->AddRectFilled(a, b, fill, 4 * S);
-        d->AddRect(a, b, ImGui::GetColorU32(theme::muted), 4 * S);
-        float size = std::min(ImGui::GetFontSize(), u * 0.36f);
-        ImVec2 t = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, label);
-        d->AddText(nullptr, size, {(a.x + b.x - t.x) / 2, (a.y + b.y - t.y) / 2}, ImGui::GetColorU32(theme::text), label);
-    };
-
-    for (const Key& k : kKeys)
-        box(k.x, k.y, k.w, k.h, color(in.keyDown[k.id], in.keyHit[k.id], in.keyTested[k.id]), k.label);
-
-    // Mouse di kanan keyboard (siluet vektor sesuai desain wireframe pengguna).
-    // Indeks tombol sama dengan kButtonNames: 0=L, 1=R, 2=M, 3=Back, 4=Fwd, 5=WheelUp, 6=WheelDown.
-    float m = kWidth + 0.75f;
-    float mx = o.x + m * u, my = o.y + 0.1f * u;
-    float mw = kMouseWidth * u, mh = (kHeight - 0.2f) * u;
-    float cx = mx + mw * 0.5f;
-    ImU32 outline = ImGui::GetColorU32(theme::muted);
-    ImU32 bodyBg = ImGui::GetColorU32(theme::card);
-    auto mCol = [&](int b) { return color(in.mouseDown[b], in.mouseHit[b], in.mouseTested[b]); };
-
-    // Badan mouse utama (siluet ergonomis simetris seperti SVG/wireframe)
-    float bodyTop = my + mh * 0.04f;
-    float bodyBot = my + mh * 0.96f;
-    float bodyL = mx + mw * 0.14f;
-    float bodyR = mx + mw * 0.86f;
-    d->AddRectFilled({bodyL, bodyTop}, {bodyR, bodyBot}, bodyBg, mw * 0.34f);
-    d->AddRect({bodyL, bodyTop}, {bodyR, bodyBot}, outline, mw * 0.34f, 0, 1.8f * S);
-
-    // Area tombol kiri (L) dan kanan (R)
-    float btnTop = bodyTop + mh * 0.02f;
-    float btnBot = my + mh * 0.44f;
-    float btnGap = 2.0f * S;
-    float lX1 = bodyL + mw * 0.05f, lX2 = cx - btnGap;
-    float rX1 = cx + btnGap, rX2 = bodyR - mw * 0.05f;
-    d->AddRectFilled({lX1, btnTop}, {lX2, btnBot}, mCol(0), 6 * S, ImDrawFlags_RoundCornersTopLeft);
-    d->AddRect({lX1, btnTop}, {lX2, btnBot}, outline, 6 * S, ImDrawFlags_RoundCornersTopLeft, 1.2f * S);
-    d->AddRectFilled({rX1, btnTop}, {rX2, btnBot}, mCol(1), 6 * S, ImDrawFlags_RoundCornersTopRight);
-    d->AddRect({rX1, btnTop}, {rX2, btnBot}, outline, 6 * S, ImDrawFlags_RoundCornersTopRight, 1.2f * S);
-
-    // Label L / R
-    auto drawLabel = [&](float x1, float y1, float x2, float y2, const char* txt, float sizeScale = 0.34f) {
-        float size = std::min(ImGui::GetFontSize(), u * sizeScale);
-        ImVec2 t = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, txt);
-        d->AddText(nullptr, size, {(x1 + x2 - t.x) * 0.5f, (y1 + y2 - t.y) * 0.5f},
-                   ImGui::GetColorU32(theme::text), txt);
-    };
-    drawLabel(lX1, btnTop + mh * 0.10f, lX2 - mw * 0.06f, btnBot, "L", 0.38f);
-    drawLabel(rX1 + mw * 0.06f, btnTop + mh * 0.10f, rX2, btnBot, "R", 0.38f);
-
-    // Scroll wheel (atas = WheelUp, tengah = Middle, bawah = WheelDown)
-    float wW = mw * 0.14f, wX1 = cx - wW * 0.5f, wX2 = cx + wW * 0.5f;
-    float wTop = bodyTop + mh * 0.06f, wMid1 = wTop + mh * 0.07f, wMid2 = wMid1 + mh * 0.10f, wBot = wMid2 + mh * 0.07f;
-    d->AddRectFilled({wX1, wTop}, {wX2, wMid1}, mCol(5), 4 * S, ImDrawFlags_RoundCornersTop);
-    d->AddRect({wX1, wTop}, {wX2, wMid1}, outline, 4 * S, ImDrawFlags_RoundCornersTop, 1.2f * S);
-    d->AddRectFilled({wX1, wMid1}, {wX2, wMid2}, mCol(2), 0);
-    d->AddRect({wX1, wMid1}, {wX2, wMid2}, outline, 0, 0, 1.2f * S);
-    d->AddRectFilled({wX1, wMid2}, {wX2, wBot}, mCol(6), 4 * S, ImDrawFlags_RoundCornersBottom);
-    d->AddRect({wX1, wMid2}, {wX2, wBot}, outline, 4 * S, ImDrawFlags_RoundCornersBottom, 1.2f * S);
-    drawLabel(wX1, wTop, wX2, wMid1, "^", 0.28f);
-    drawLabel(wX1, wMid1, wX2, wMid2, "M", 0.26f);
-    drawLabel(wX1, wMid2, wX2, wBot, "v", 0.28f);
-
-    // Indikator tombol DPI (dekoratif, sesuai wireframe; ditangani hardware mouse)
-    float dpiY1 = wBot + mh * 0.03f, dpiY2 = dpiY1 + mh * 0.045f;
-    d->AddRectFilled({cx - wW * 0.28f, dpiY1}, {cx + wW * 0.28f, dpiY2}, ImGui::GetColorU32(theme::hover), 3 * S);
-    d->AddRect({cx - wW * 0.28f, dpiY1}, {cx + wW * 0.28f, dpiY2}, outline, 3 * S, 0, 1.0f * S);
-
-    // Dua tombol samping kiri (Forward & Back) menonjol tipis di tepi kiri bodi
-    float sbX1 = bodyL - mw * 0.07f, sbX2 = bodyL + mw * 0.03f;
-    float fY1 = my + mh * 0.34f, fY2 = my + mh * 0.48f;
-    float bY1 = my + mh * 0.50f, bY2 = my + mh * 0.64f;
-    d->AddRectFilled({sbX1, fY1}, {sbX2, fY2}, mCol(4), 3 * S);
-    d->AddRect({sbX1, fY1}, {sbX2, fY2}, outline, 3 * S, 0, 1.2f * S);
-    d->AddRectFilled({sbX1, bY1}, {sbX2, bY2}, mCol(3), 3 * S);
-    d->AddRect({sbX1, bY1}, {sbX2, bY2}, outline, 3 * S, 0, 1.2f * S);
-    drawLabel(bodyL + mw * 0.05f, fY1, bodyL + mw * 0.32f, fY2, "Fwd", 0.24f);
-    drawLabel(bodyL + mw * 0.05f, bY1, bodyL + mw * 0.32f, bY2, "Back", 0.24f);
-
-    // Garis tengah halus di area palm
-    d->AddLine({cx, btnBot}, {cx, my + mh * 0.52f}, outline, 1.0f * S);
-
-    ImGui::Dummy({(m + kMouseWidth) * u, kHeight * u});
+    ImGui::BeginChild("tester", {0, kHeight * u + 80 * S}, ImGuiChildFlags_Border);
+    ImGui::TextDisabled("INPUT TESTER  -  hijau saat ditekan");
+    ImVec2 top = ImGui::GetCursorPos();
+    drawKeyboard(kWidth * u, S);
+    ImGui::SetCursorPos({top.x + (kWidth + 0.75f) * u, top.y});
+    drawMouse(kHeight * u, S);
     ImGui::EndChild();
 }
 }

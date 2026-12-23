@@ -10,12 +10,17 @@
 
 // Status tombol untuk Input Tester. Hanya di memori, tidak pernah disimpan.
 struct InputState {
-    bool keyDown[256]{}, keyTested[256]{}, mouseDown[kButtons]{}, mouseTested[kButtons]{};
+    bool keyDown[256]{}, mouseDown[kButtons]{};
     ULONGLONG keyHit[256]{}, mouseHit[kButtons]{};
 };
 
 // Semua diakses dari satu thread (hook dilayani message loop yang sama), jadi tanpa mutex.
+// Asal input terakhir, hanya untuk tampilan (remap tetap memakai fromTarget).
+enum class Source { Internal, Paired, Other };
+
 struct AppState {
+    Source mouseSource = Source::Internal, kbSource = Source::Internal;
+    std::string mouseId, kbId;  // perangkat eksternal terakhir yang dipakai
     Config cfg;
     InputState input;
     int active = 0;

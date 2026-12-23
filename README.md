@@ -84,7 +84,7 @@ Didistribusikan di bawah lisensi **MIT**. Lihat file `LICENSE` untuk detail lebi
 ---
 
 ## Input Tester
-Di tab HOME. Merah = sedang ditekan, hijau = sudah berfungsi. Menampilkan input dari semua keyboard/mouse. Tombol `Fn` dan tombol DPI ditangani perangkat sendiri sehingga tidak terlihat.
+Di tab HOME dan Device. Hijau saat ditekan, warna default saat dilepas. Menampilkan input dari semua keyboard/mouse. Tombol `Fn` dan tombol DPI ditangani perangkat sendiri sehingga tidak terlihat.
 
 ## Batasan Versi Ini
 * **Isolasi perangkat** memakai "mouse yang terakhir bergerak"; isolasi pasti membutuhkan driver (mis. Interception).
@@ -101,3 +101,6 @@ Di tab HOME. Merah = sedang ditekan, hijau = sudah berfungsi. Menampilkan input 
 ```bash
 ctest --test-dir build -C Release
 ```
+
+## Settings
+Tema gelap/terang, warna aksen, ukuran tampilan (80-140%), dan banner on/off. Disimpan di `config.json`.

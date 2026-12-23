@@ -159,7 +159,6 @@ static void trackKey(const KBDLLHOOKSTRUCT& e, bool down) {
         }
     }
     g_app.input.keyDown[id] = down;
-    g_app.input.keyTested[id] = true;
     if (down) g_app.input.keyHit[id] = GetTickCount64();
 }
 
@@ -183,7 +182,6 @@ static LRESULT CALLBACK onMouse(int code, WPARAM msg, LPARAM lp) {
     }
     if (b < 0) return CallNextHookEx(nullptr, code, msg, lp);
     g_app.input.mouseDown[b] = down && b < kWheelUp;
-    g_app.input.mouseTested[b] = true;
     if (down) g_app.input.mouseHit[b] = GetTickCount64();
 
     if (!down) {
