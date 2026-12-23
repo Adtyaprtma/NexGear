@@ -2,6 +2,8 @@
 
 > **Universal Peripheral Companion** — Aplikasi desktop Windows ultra-ringan berbasis **C++20** untuk mengatur dan memaksimalkan mouse & keyboard generik tanpa software resmi bawaan (seperti *NYK Nemesis S30* dan perangkat USB/2.4GHz lainnya).
 
+[![Download](https://img.shields.io/github/v/release/Adtyaprtma/NexGear?label=Download&color=2ea44f)](https://github.com/Adtyaprtma/NexGear/releases)
+
 Bagian dari ekosistem aplikasi **X-Series** (*Xinistar, Nexo, Nexa*).
 
 ---
@@ -42,11 +44,20 @@ Bagian dari ekosistem aplikasi **X-Series** (*Xinistar, Nexo, Nexa*).
 
 ---
 
+## Download Langsung
+Unduh versi terbaru dalam format ZIP:
+
+[![Download ZIP](https://img.shields.io/github/release/Adtyaprtma/NexGear.svg?label=Download%20ZIP&color=2ea44f)](https://github.com/Adtyaprtma/NexGear/archive/refs/heads/main.zip)
+
+atau kunjungi halaman [Releases](https://github.com/Adtyaprtma/NexGear/releases) untuk versi stabil.
+
+---
+
 ## Cara Build & Menjalankan
 ```bash
 # 1. Clone repository
-git clone https://github.com/username/nexgear.git
-cd nexgear
+git clone https://github.com/Adtyaprtma/NexGear.git
+cd NexGear
 
 # 2. Konfigurasi CMake
 cmake -B build -G "Visual Studio 17 2022" -A x64
