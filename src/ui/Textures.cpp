@@ -15,10 +15,9 @@ static HICON g_icon = nullptr;
 static fs::path findAssetsDir() {
     wchar_t exePath[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-    auto p1 = fs::path(exePath).parent_path() / L"assets";
-    if (fs::is_directory(p1)) return p1;
-    auto p2 = fs::path(L"assets");
-    if (fs::is_directory(p2)) return p2;
+    auto exeDir = fs::path(exePath).parent_path();
+    auto assetsPath = exeDir / L"assets";
+    if (fs::is_directory(assetsPath)) return assetsPath;
     return {};
 }
 
